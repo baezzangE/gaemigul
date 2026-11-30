@@ -1,7 +1,6 @@
 # gaemigul
 
-
-아아
+devv-yun
 ipgb3721 작성 잘 됨
 
 esther3442
