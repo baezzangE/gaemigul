@@ -1,0 +1,20 @@
+# 파일: ~/Team_IoT/server/bezzangi-api.service
+# 설치: sudo cp ~/Team_IoT/server/bezzangi-api.service /etc/systemd/system/
+
+[Unit]
+Description=Bezzangi IoT API server (FastAPI, port 8000)
+After=network-online.target mysql.service
+Wants=network-online.target
+Requires=mysql.service
+
+[Service]
+Type=simple
+User=zzang
+Group=zzang
+WorkingDirectory=/home/zzang/Team_IoT/server
+ExecStart=/home/zzang/Team_IoT/server/.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
