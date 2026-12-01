@@ -1,0 +1,6 @@
+# 라즈베리파이 수집기 (가상환경 ~/bezzangi-venv)
+pyyaml
+pyserial    # 시리얼 노드 (pi-node-01, 02)
+lgpio       # PIR 노드 (pi-node-03)
+# pi-node-04(DHT11)는 커널 오버레이(/sys/bus/iio)로 읽어서 추가 패키지 없음
+# 전송(sender.py)은 파이썬 기본 urllib만 사용

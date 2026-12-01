@@ -1,0 +1,28 @@
+# 파일: ~/bezzangi/collector/config.yaml
+# 수집기 v2 설정 — 노드: pi-node-01 (SEMTLE-PI1), 소음
+
+device_id: pi-node-01
+sensors: [noise]                 # 판다로 보낼 센서 필드 (이 노드에 달린 센서만)
+serial_port: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
+baudrate: 9600
+
+# NTP 시간 동기화가 확인되기 전 데이터는 보내지 않음 (시간이 틀린 줄 방지)
+require_time_sync: true
+
+# 이 시간(초) 동안 한 줄도 안 들어오면 경고 로그
+read_timeout_sec: 30
+# 시리얼 연결이 끊겼을 때 재연결 시도 간격(초)
+reconnect_interval_sec: 5
+
+# ---- 판다 전송 ----
+api_url: http://192.168.0.95:8000     # 판다 (유선 고정 IP)
+env_file: ~/bezzangi/collector/.env   # API_WRITE_KEY=... (권한 600)
+send_interval_sec: 1                  # 평소 전송 간격 (쌓인 만큼 한 번에)
+batch_size: 500                       # 한 번에 보내는 최대 줄 수
+timeout_sec: 10
+reject_limit: 10                      # 400/422가 이만큼 연속이면 서버 문제로 판단
+max_retry_sec: 10                     # 연결 실패 시 재시도 간격 최대값 (1→2→4→8→10초)
+
+# ---- 끊겼을 때 RAM 보관 ----
+buffer_hours: 24                      # 이보다 오래 못 보낸 데이터는 버림
+max_buffer_lines: 200000              # 메모리 보호용 상한 (1초 주기 24시간 = 86,400줄)

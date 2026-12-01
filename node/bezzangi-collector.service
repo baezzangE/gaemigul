@@ -1,0 +1,21 @@
+# 파일: ~/bezzangi/collector/bezzangi-collector.service
+# 설치: sudo cp ~/bezzangi/collector/bezzangi-collector.service /etc/systemd/system/
+
+[Unit]
+Description=Bezzangi sensor collector v2 (serial -> Panda API, RAM buffer)
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zzang
+Group=zzang
+SupplementaryGroups=dialout
+WorkingDirectory=/home/zzang/bezzangi/collector
+ExecStart=/home/zzang/bezzangi-venv/bin/python -u /home/zzang/bezzangi/collector/collector.py --config /home/zzang/bezzangi/collector/config.yaml
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
