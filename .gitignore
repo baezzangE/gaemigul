@@ -1,0 +1,22 @@
+# 비밀값
+.env
+*.env
+!.env.example
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+venv/
+bezzangi-venv/
+
+# 백업·로컬 파일
+*.bak
+*.v1
+*.sql.gz
+bezzangi_backup_*.sql
+old/
+
+# OS
+.DS_Store
+Thumbs.db

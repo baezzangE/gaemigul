@@ -1,0 +1,5 @@
+# 파일: ~/Team_IoT/server/requirements.txt
+fastapi
+uvicorn[standard]
+pymysql[rsa]
+python-dotenv

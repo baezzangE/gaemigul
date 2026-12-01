@@ -1,0 +1,35 @@
+# 파일: ~/bezzangi/collector/config.yaml
+# 수집기 v2 설정 — 노드: pi-node-03 (SEMTLE-PI3), 센서: 움직임(PIR), GPIO 직결
+
+device_id: pi-node-03
+
+# PIR 신호(S) 핀: 물리 11번 = GPIO17 (라즈베리파이 GPIO 칩 0)
+gpio_chip: 0
+gpio_pin: 17
+
+# 전송 주기(초) / GPIO 확인 간격(초)
+# 1초 구간 안에 한 번이라도 HIGH면 motion true
+interval_sec: 1
+poll_interval_sec: 0.1
+
+# 부팅 후 이 시간(초) 동안은 PIR 안정화 구간 → motion null
+warmup_sec: 60
+
+# NTP 시간 동기화가 확인되기 전 데이터는 보내지 않음 (시간이 틀린 줄 방지)
+require_time_sync: true
+
+# GPIO를 열지 못했을 때 재시도 간격(초)
+reconnect_interval_sec: 5
+
+# ---- 판다 전송 (sender.py) ----
+api_url: http://192.168.0.95:8000     # 판다 (유선 고정 IP)
+env_file: ~/bezzangi/collector/.env   # API_WRITE_KEY=... (권한 600)
+send_interval_sec: 1                  # 평소 전송 간격 (쌓인 만큼 한 번에)
+batch_size: 500                       # 한 번에 보내는 최대 줄 수
+timeout_sec: 10
+reject_limit: 10                      # 400/422가 이만큼 연속이면 서버 문제로 판단
+max_retry_sec: 10                     # 연결 실패 시 재시도 간격 최대값 (1→2→4→8→10초)
+
+# ---- 끊겼을 때 RAM 보관 ----
+buffer_hours: 24                      # 이보다 오래 못 보낸 데이터는 버림
+max_buffer_lines: 200000              # 메모리 보호용 상한 (1초 주기 24시간 = 86,400줄)
