@@ -1,4 +1,4 @@
-# API 요약 (v2.0.0, 2026-12-01)
+# API 요약 (v2.1.0, 2026-12-01)
 
 전체 명세서(대시보드팀용, 예시·주의할 점 포함): https://claude.ai/artifact/U9BdhNnxaZGwpifgrNwuYq
 
@@ -13,6 +13,8 @@
 | `GET /api/v1/readings?device_id=&from=&to=&limit=` | 기간 조회, 오래된 순, limit 최대 10000 |
 | `GET /api/v1/devices` | 장치 목록, `sensors`, `interval_sec` |
 | `GET /api/v1/health` | 서버·DB 상태, 장치별 마지막 측정·수신 시각 |
+| `GET /api/v1/room/latest` | 방 전체 현재 상태 한 줄 (대시보드 추천) |
+| `GET /api/v1/room?from=&to=&step=` | 방 전체를 step초(기본 1초)마다 한 줄로, 오래된 순, 최대 10000줄 |
 
 POST 한 줄 (그 노드의 센서 필드만, 읽기 실패는 null):
 
@@ -33,3 +35,14 @@ POST 한 줄 (그 노드의 센서 필드만, 읽기 실패는 null):
 | `temperature` | -10~60 실수 | pi-node-04 | 온도 °C |
 | `humidity` | 0~100 실수 | pi-node-04 | 습도 % |
 | `alcohol` | 0~65535 정수 | 없음 | 후순위 센서, 항상 null |
+
+## 방 전체 한 줄 (`/room`)
+
+```json
+{"room": {"time": "2026-12-01T21:25:04+09:00", "noise": 75, "illuminance": 114, "motion": true,
+          "temperature": 21.0, "humidity": 57.4, "missing": []}}
+```
+
+- 4대의 값을 시간 칸(기본 1초)으로 합친 한 줄. 칸 안에 여러 개면 소음 최댓값, 움직임 하나라도 true, 나머지 평균
+- 칸 안에 값이 없는 센서는 가장 최근 값으로 채움. 그 값이 `interval_sec` × 3(소음·움직임 3초, 조도 15초, 온습도 30초)보다 오래됐으면 `null` + `missing`에 센서 이름
+- 지금보다 2초 전까지만 만듦. `step`: 1, 5, 10, 30, 60, 300, 600, 3600
