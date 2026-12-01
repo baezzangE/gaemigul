@@ -10,7 +10,7 @@
 
 - API 명세서 (대시보드팀용, 예시·주의할 점 포함): https://claude.ai/artifact/U9BdhNnxaZGwpifgrNwuYq
 - API 요약: [docs/api-spec.md](docs/api-spec.md)
-- 현재 버전: **v2** (2026-12-01). 파이는 데이터를 저장하지 않고 판다로 바로 보냅니다.
+- 현재 버전: **v2** (2026-12-01, API v2.1.0). 파이는 데이터를 저장하지 않고 판다로 바로 보냅니다.
 
 ---
 
@@ -47,13 +47,14 @@
                     판다 SEMTLE-PANDA (192.168.0.95)
                      · FastAPI bezzangi-api :8000
                      · MySQL 8.4 DB bezzangi (1년 보관)
-                                │  GET /api/v1/... (읽기용 키)
+                                │  GET /api/v1/room/latest, /room ... (읽기용 키)
                                 ▼
                     대시보드 백엔드 (같은 판다, 127.0.0.1:8000)
 ```
 
 - 파이에는 센서 데이터를 **파일로 저장하지 않습니다.** 보내기 전까지 RAM에만 둡니다.
 - 여러 파이의 데이터는 판다 DB의 한 테이블(`sensor_readings`)에 모입니다. 한 행 = 한 장치의 한 번 측정입니다.
+- DB에는 장치별 원본 행을 그대로 저장하고, API의 `/room` 경로가 4대를 1초마다 한 줄로 합쳐 내보냅니다 ([7. 판다 서버](#7-판다-서버)).
 - 판단값(재실 여부 등)은 DB에 저장하지 않고 대시보드에서 계산합니다.
 
 ## 2. 장치와 배선
@@ -119,7 +120,7 @@ gaemigul/
 │   ├── bezzangi-collector.service  systemd 서비스 (4대 공통)
 │   └── requirements.txt
 ├── server/                         판다
-│   ├── app.py                      FastAPI (API v2.0.0)
+│   ├── app.py                      FastAPI (API v2.1.0)
 │   ├── db.py                       MySQL 연결 (.env에서 설정 읽음)
 │   ├── requirements.txt
 │   ├── bezzangi-api.service        systemd 서비스
@@ -255,9 +256,31 @@ sudo systemctl restart bezzangi-collector
 | `GET /api/v1/readings?device_id=&from=&to=&limit=` | 읽기용 | 기간 조회, 오래된 순, limit 최대 10000 |
 | `GET /api/v1/devices` | 읽기용 | 장치 목록, `sensors`, `interval_sec` |
 | `GET /api/v1/health` | 읽기용 | 서버·DB 상태, 장치별 마지막 측정·수신 시각 |
+| `GET /api/v1/room/latest` | 읽기용 | 방 전체 현재 상태 한 줄 (대시보드 추천) |
+| `GET /api/v1/room?from=&to=&step=` | 읽기용 | 방 전체를 step초(기본 1초)마다 한 줄로 기간 조회 |
 
 - 대시보드는 같은 판다의 **백엔드**에서 `http://127.0.0.1:8000`으로 부릅니다. 브라우저에서 직접 부르면 CORS 사전 확인이 405로 막힙니다.
 - DB 오류는 503으로 돌려줘서 파이가 재시도하게 합니다.
+
+### 방 전체 한 줄 (`/room`, v2.1.0)
+
+장치마다 주기가 달라서 DB 행에는 그 장치 센서 칸만 차 있습니다. `/room`은 4대의 값을 시간 칸(기본 1초)으로 합쳐, 다섯 센서가 모두 들어간 한 줄을 만듭니다.
+
+```json
+{"room": {"time": "2026-12-01T21:25:04+09:00", "noise": 75, "illuminance": 114, "motion": true,
+          "temperature": 21.0, "humidity": 57.4, "missing": []}}
+```
+
+| 센서 | 칸 안에 값이 여러 개 | 칸 안에 값이 없음 | 가장 최근 값을 쓰는 한계 (`interval_sec` × 3) |
+| --- | --- | --- | --- |
+| `noise` | 최댓값 | 가장 최근 값 | 3초 |
+| `motion` | 하나라도 true면 true | 가장 최근 값 | 3초 |
+| `illuminance` | 평균 | 가장 최근 값 | 15초 |
+| `temperature`, `humidity` | 평균 | 가장 최근 값 | 30초 |
+
+- 한계보다 오래된 값은 지어내지 않고 `null`로 두고, 그 센서 이름을 `missing`에 넣습니다.
+- 파이 전송 지연을 고려해 지금보다 2초 전까지만 만듭니다. `time`은 칸이 시작하는 시각입니다.
+- `step`: 1, 5, 10, 30, 60, 300, 600, 3600. 한 번에 최대 10000줄 (1초 칸 약 2시간 46분, 60초 칸 약 6.9일).
 
 ### 자주 쓰는 명령 (판다에서, zzang 계정)
 
@@ -401,5 +424,6 @@ bash tools/collect_from_devices.sh
 
 | 날짜 | 버전 | 내용 |
 | --- | --- | --- |
+| 2026-12-01 | v2.1 | API v2.1.0: `/room/latest`, `/room` 추가. 4대를 1초(또는 step초)마다 한 줄로 합치고, 느린 센서는 가장 최근 값으로 채움 (`interval_sec` × 3 넘으면 null + `missing`) |
 | 2026-12-01 | v2 | 파이는 저장 없이 판다로 바로 전송 (RAM 24시간 버퍼), 업로더 서비스 제거. 주기를 노드별로 변경 (1/5/1/10초). `measured_at` 밀리초. 파이는 자기 센서 필드만 전송. API v2.0.0 (`devices.sensors`·`interval_sec`, 다른 노드 센서 값 422). 1년 자동 삭제. 공용 `sender.py`, 레포 구조 정리 |
 | 2026-11-28 ~ 11-30 | v1 | 파이 수집기가 `~/bezzangi/data/YYYY-MM-DD.jsonl`에 저장하고 업로더가 10초 주기로 판다에 POST. 판다 FastAPI + MySQL 구성 |
