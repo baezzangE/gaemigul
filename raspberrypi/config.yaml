@@ -1,0 +1,37 @@
+# Pi 전체에 적용할 설정
+require_time_sync: true
+
+# Arduino USB 시리얼 수신. 장치 ID는 서버에 등록된 센서별 ID를 사용한다.
+arduino:
+  serial_port: /dev/ttyACM0
+  baudrate: 115200
+  read_timeout_sec: 3
+  # 기본 단위는 dBFS. 동일한 환경에서 소음계와 측정한 두 값을 넣으면 dB SPL로 전송한다.
+  # noise_calibration:
+  #   reference_rms: 10.0
+  #   reference_spl_db: 65.0
+  device_ids:
+    noise: pi-node-01
+    illuminance: pi-node-02
+
+pir:
+  device_id: pi-node-03
+  gpio_chip: 0
+  gpio_pin: 17
+  interval_sec: 0.5
+  poll_interval_sec: 0.1
+  warmup_sec: 60
+
+dht11:
+  device_id: pi-node-04
+  # GPIO4는 Pi의 dtoverlay=dht11,gpiopin=4에서 지정한다.
+  collector:
+    interval_sec: 10
+
+upload:
+  api_url: http://192.168.0.95:8000
+  env_file: ~/bezzangi/collector/.env
+  buffer_hours: 24
+  max_buffer_lines: 200000
+  send_interval_sec: 0.5
+  batch_size: 500

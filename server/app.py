@@ -20,14 +20,14 @@ v2 변경:
 
 import secrets
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from zoneinfo import ZoneInfo
 
 import pymysql
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from db import get_conn, require_env
 
@@ -41,12 +41,12 @@ SENSOR_FIELDS = ("temperature", "humidity", "illuminance", "noise", "motion", "a
 
 app = FastAPI(
     title="배짱이 IoT 센서 API",
-    version="2.0.0",
+    version="2.1.0",
     description=(
         "동아리방 B1-308 센서 데이터 API. 헤더 X-API-Key 필요 (오른쪽 위 Authorize).\n\n"
         "- 측정 주기는 장치마다 다름 (GET /api/v1/devices 의 interval_sec)\n"
         "- illuminance: 조도 ADC 원본값의 주기 평균(0~1023, 클수록 밝음, lux 아님)\n"
-        "- noise: 소음 ADC 원본값의 주기 최댓값(0~1023, dB 아님)\n"
+        "- noise: 0.5초 RMS 레벨 (noise_unit: dBFS 또는 dB SPL), 과거 ADC 값은 adc\n"
         "- motion: 주기 안에 한 번이라도 감지되면 true\n"
         "- 장치마다 달린 센서(devices.sensors) 외의 값은 null"
     ),
@@ -90,9 +90,22 @@ class ReadingIn(BaseModel):
     temperature: Optional[float] = Field(default=None, ge=-10, le=60)
     humidity: Optional[float] = Field(default=None, ge=0, le=100)
     illuminance: Optional[int] = Field(default=None, ge=0, le=1023)
-    noise: Optional[int] = Field(default=None, ge=0, le=1023)
+    noise: Optional[float] = Field(default=None, ge=-200, le=1023)
+    noise_unit: Literal["adc", "dBFS", "dB SPL"] = "adc"
     motion: Optional[bool] = None
     alcohol: Optional[int] = Field(default=None, ge=0, le=65535)
+
+    @model_validator(mode="after")
+    def validate_noise(self):
+        if self.noise is None:
+            return self
+        if self.noise_unit == "adc" and not (0 <= self.noise <= 1023 and self.noise.is_integer()):
+            raise ValueError("adc는 0~1023 정수여야 합니다")
+        if self.noise_unit == "dBFS" and self.noise > 0:
+            raise ValueError("dBFS는 0 이하여야 합니다")
+        if self.noise_unit == "dB SPL" and self.noise > 300:
+            raise ValueError("dB SPL 범위를 벗어났습니다")
+        return self
 
 
 class ReadingsIn(BaseModel):
@@ -134,7 +147,8 @@ def row_to_reading(row: dict) -> dict:
         "temperature": r1(row["temperature"]),
         "humidity": r1(row["humidity"]),
         "illuminance": row["illuminance"],
-        "noise": row["noise"],
+        "noise": r1(row["noise"]),
+        "noise_unit": row["noise_unit"] if row["noise"] is not None else None,
         "motion": None if row["motion"] is None else bool(row["motion"]),
         "alcohol": row["alcohol"],
     }
@@ -142,13 +156,13 @@ def row_to_reading(row: dict) -> dict:
 
 READING_COLUMNS = """
     r.device_id, d.location, r.measured_at, r.temperature, r.humidity,
-    r.illuminance, r.noise, r.motion, r.alcohol
+    r.illuminance, r.noise, r.noise_unit, r.motion, r.alcohol
 """
 
 INSERT_SQL = """
     INSERT IGNORE INTO sensor_readings
-      (device_id, seq, measured_at, temperature, humidity, illuminance, noise, motion, alcohol)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+      (device_id, seq, measured_at, temperature, humidity, illuminance, noise, noise_unit, motion, alcohol)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -193,7 +207,8 @@ def post_readings(body: ReadingsIn):
             rows = [
                 (
                     r.device_id, r.seq, to_db_dt(r.measured_at), r.temperature, r.humidity,
-                    r.illuminance, r.noise, None if r.motion is None else int(r.motion), r.alcohol,
+                    r.illuminance, r.noise, r.noise_unit,
+                    None if r.motion is None else int(r.motion), r.alcohol,
                 )
                 for r in body.readings
             ]
@@ -280,7 +295,7 @@ def get_devices():
                 "device_id": r["device_id"],
                 "location": r["location"],
                 "sensors": parse_sensors(r["sensors"]) or [],
-                "interval_sec": r["interval_sec"],
+                "interval_sec": float(r["interval_sec"]) if r["interval_sec"] is not None else None,
                 "note": r["note"],
                 "created_at": to_iso(r["created_at"]),
             }

@@ -42,7 +42,7 @@ CREATE TABLE `devices` (
   `device_id` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
   `location` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
   `sensors` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `interval_sec` smallint unsigned DEFAULT NULL,
+  `interval_sec` decimal(7,1) unsigned DEFAULT NULL,
   `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`device_id`)
@@ -65,7 +65,8 @@ CREATE TABLE `sensor_readings` (
   `temperature` float DEFAULT NULL,
   `humidity` float DEFAULT NULL,
   `illuminance` smallint unsigned DEFAULT NULL,
-  `noise` smallint unsigned DEFAULT NULL,
+  `noise` decimal(5,1) DEFAULT NULL,
+  `noise_unit` enum('adc','dBFS','dB SPL') NOT NULL DEFAULT 'adc',
   `motion` tinyint(1) DEFAULT NULL,
   `alcohol` smallint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -163,9 +164,9 @@ DELIMITER ;
 
 LOCK TABLES `devices` WRITE;
 /*!40000 ALTER TABLE `devices` DISABLE KEYS */;
-INSERT INTO `devices` VALUES ('pi-node-01','B1-308','noise',1,'SEMTLE-PI1 / 센서: 소음(아날로그 사운드)','2026-11-28 14:24:41');
-INSERT INTO `devices` VALUES ('pi-node-02','B1-308','illuminance',5,'SEMTLE-PI2 / 센서: 조도','2026-11-28 14:24:41');
-INSERT INTO `devices` VALUES ('pi-node-03','B1-308','motion',1,'SEMTLE-PI3 / 센서: 움직임(PIR)','2026-11-28 14:24:41');
+INSERT INTO `devices` VALUES ('pi-node-01','B1-308','noise',0.5,'SEMTLE-PI1 / 센서: 소음(아날로그 사운드)','2026-11-28 14:24:41');
+INSERT INTO `devices` VALUES ('pi-node-02','B1-308','illuminance',0.5,'SEMTLE-PI2 / 센서: 조도','2026-11-28 14:24:41');
+INSERT INTO `devices` VALUES ('pi-node-03','B1-308','motion',0.5,'SEMTLE-PI3 / 센서: 움직임(PIR)','2026-11-28 14:24:41');
 INSERT INTO `devices` VALUES ('pi-node-04','B1-308','temperature,humidity',10,'SEMTLE-PI4 / 센서: 온습도(DHT11)','2026-11-28 14:24:41');
 /*!40000 ALTER TABLE `devices` ENABLE KEYS */;
 UNLOCK TABLES;

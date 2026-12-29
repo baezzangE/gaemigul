@@ -1,16 +1,4 @@
-# 파일: ~/bezzangi/collector/sender.py  (레포: node/sender.py)
-"""
-배짱이 공용 전송 모듈 (명세 v2) — 파이 4대의 수집기가 모두 import해서 씀
-
-- 수집 루프가 put(record) → RAM 큐 → 백그라운드 스레드가 POST /api/v1/readings
-- 판다·네트워크가 끊기면 최대 buffer_hours시간치 RAM 보관 후 순서대로 재전송
-- 201: 제거 / 400·422: 한 줄씩 걸러냄(연속 reject_limit줄이면 서버 문제로 보고 60초 후 재시도)
-- 401·403: 5분마다 재시도(.env 다시 읽음) / 그 밖: 1→2→…→max_retry_sec초 재시도
-- 60초마다 전송 요약 로그 한 줄
-
-필요한 config 키: api_url, env_file, buffer_hours, max_buffer_lines, batch_size,
-                 send_interval_sec, timeout_sec, reject_limit, max_retry_sec
-"""
+"""수집한 측정값을 RAM에 보관하고 API로 묶어 전송한다."""
 
 import json
 import logging
@@ -20,13 +8,13 @@ import urllib.error
 import urllib.request
 from collections import deque
 
-log = logging.getLogger("collector")
+log = logging.getLogger(__name__)
 
 SENDER_DEFAULTS = {
     "buffer_hours": 24,
     "max_buffer_lines": 200000,
     "batch_size": 500,
-    "send_interval_sec": 1,
+    "send_interval_sec": 0.5,
     "timeout_sec": 10,
     "reject_limit": 10,
     "max_retry_sec": 10,
@@ -174,6 +162,7 @@ class Sender(threading.Thread):
                 self.stop_ev.wait(self.interval)
                 continue
 
+            started = time.monotonic()
             status, text = self._post(batch)
 
             if status in self.OK:
@@ -185,7 +174,9 @@ class Sender(threading.Thread):
                     self.failing_since = None
                 backoff = 1
                 if self.pending() < self.batch_size:
-                    self.stop_ev.wait(self.interval)
+                    # 요청에 걸린 시간도 전송 주기에 포함한다.
+                    elapsed = time.monotonic() - started
+                    self.stop_ev.wait(max(0.0, self.interval - elapsed))
                 continue
 
             if status in (400, 422):
